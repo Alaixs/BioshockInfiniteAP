@@ -362,7 +362,7 @@ const char* VigorBottleIn(const void* container, const std::string& archetype) {
 void SetLooted(const void* container) {
     using SetLooted_t = void(__fastcall*)(const void* self, void* edx);
     const auto base = reinterpret_cast<std::uintptr_t>(GetModuleHandleA(nullptr));
-    reinterpret_cast<SetLooted_t>(base + build::kRvaReactiveActorSetLooted)(container, nullptr);
+    reinterpret_cast<SetLooted_t>(base + build::Current().rvaReactiveActorSetLooted)(container, nullptr);
 }
 
 // Locked Vigor, or one whose location isn't checked yet: taken without the drinking animation and
@@ -416,7 +416,7 @@ void EnsureOpenSearchHook() {
                              reinterpret_cast<void*>(&OpenSearchDetour<2>)};
     const auto base = reinterpret_cast<std::uintptr_t>(GetModuleHandleA(nullptr));
     for (int i = 0; i < 3; ++i) {
-        void* target = reinterpret_cast<void*>(base + build::kRvaOpenContainerSearchUI[i]);
+        void* target = reinterpret_cast<void*>(base + build::Current().rvaOpenContainerSearchUI[i]);
         if (MH_CreateHook(target, detours[i], reinterpret_cast<void**>(&g_originalOpenSearch[i])) != MH_OK ||
             MH_EnableHook(target) != MH_OK) {
             Log("ERROR: cannot hook container search screen %d", i);

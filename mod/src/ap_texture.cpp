@@ -74,8 +74,8 @@ bool WritePixels(const void* texture, const std::uint8_t* bgra, std::size_t byte
     if (!mip0) return false;
     using Lock_t = void*(__fastcall*)(void* bulk, void* edx, std::uint32_t flags);
     using Unlock_t = void(__fastcall*)(void* bulk, void* edx);
-    const auto lock = reinterpret_cast<Lock_t>(ExeBase() + kRvaBulkDataLock);
-    const auto unlock = reinterpret_cast<Unlock_t>(ExeBase() + kRvaBulkDataUnlock);
+    const auto lock = reinterpret_cast<Lock_t>(ExeBase() + Current().rvaBulkDataLock);
+    const auto unlock = reinterpret_cast<Unlock_t>(ExeBase() + Current().rvaBulkDataUnlock);
     void* data = lock(mip0, nullptr, 2 /* LOCK_READ_WRITE */);
     const bool ok = data && ue3::WriteBytes(data, bgra, bytes);
     unlock(mip0, nullptr);
@@ -232,7 +232,7 @@ bool ReplaceAccountEmblem(const void* context) {
     if (now - lastCheck < 1000) return treatedOriginal != nullptr;
     lastCheck = now;
 
-    const void* movie = FindNamed("SwfMovie", "XTwoKAccountMenu");
+    const void* movie = FindNamed("SwfMovie", build::Current().emblemMovie);
     ue3::Property refsProp, resourceProp;
     if (!movie || !ue3::FindProperty(movie, "References", &refsProp)) return false;
     ue3::ArrayHeader refs{};
@@ -241,7 +241,7 @@ bool ReplaceAccountEmblem(const void* context) {
     for (int i = 0; i < refs.num && i < 64; ++i) {
         const void* ref = nullptr;
         ue3::ReadBytes(refs.data + i * sizeof(void*), &ref, sizeof(ref));
-        if (ue3::IsObject(ref) && ue3::ObjectName(ref) == "XTwoKAccountMenu_I79") original = ref;
+        if (ue3::IsObject(ref) && ue3::ObjectName(ref) == build::Current().emblemTexture) original = ref;
     }
     if (!original || !ue3::FindProperty(original, "Resource", &resourceProp)) return false;
     auto* originalResourceAt =

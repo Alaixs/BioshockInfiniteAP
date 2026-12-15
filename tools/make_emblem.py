@@ -3,10 +3,10 @@ instead of the star emblem.
 
     python tools/make_emblem.py [--preview preview.png]
 
-The original picture is the game's XTwoKAccountMenu_I79 texture (808x128, DXT5), read from the
-installed game's package. The logo (assets/logo_archi.png, cut out like the item icon) is placed
-on the shield, of which only the tip shows below. Output: zlib compressed BGRA pixels (inflated by
-the DLL with miniz).
+The original picture is the game's XTwoKAccountMenu_I79 texture (808x128, DXT5; the same picture
+as XTwoKCreateAccountMenu_I77 in the Legacy build), read from the installed game's package. The
+logo (assets/logo_archi.png, cut out like the item icon) is placed on the shield, of which only
+the tip shows below. Output: zlib compressed BGRA pixels (inflated by the DLL with miniz).
 """
 
 import argparse
@@ -24,14 +24,16 @@ from make_icon import remove_black_background  # noqa: E402
 from upk import Package  # noqa: E402
 
 GAME_PACKAGE = str(COOKED / "XEntry_p.xxx")
-TEXTURE = "XTwoKAccountMenu_I79"
+TEXTURES = ("XTwoKAccountMenu_I79", "XTwoKCreateAccountMenu_I77")  # 2022, Legacy
 LOGO = ROOT / "assets" / "logo_archi.png"
 OUT = ROOT / "mod" / "src" / "ap_emblem.h"
-LOGO_SIZE = 118  # the shield is about 80x78 px; the logo's iron plate overflows it on purpose
+LOGO_SIZE = 96  # the shield is about 80x78 px; the logo's iron plate overflows it a little
 # The logo's dark iron plate merges with the dark frame and dulls the colors at this size.
 LOGO_BRIGHTNESS = 1.2
 LOGO_SATURATION = 1.1
 LOGO_CENTER_X, LOGO_BOTTOM = 403, 126  # center of the shield; bottom of the logo in the texture (128 px)
+# The game stretches the frame (1.5x at 1080p): a larger copy keeps the logo sharp.
+SCALE = 2
 
 
 def rgb565(c: int) -> tuple[int, int, int]:
@@ -90,15 +92,17 @@ def main() -> None:
     parser.add_argument("--preview")
     args = parser.parse_args()
 
-    frame = game_texture(args.package, TEXTURE)
+    names = {e.name for e in Package(args.package).exports}
+    frame = game_texture(args.package, next(t for t in TEXTURES if t in names))
+    frame = frame.resize((frame.width * SCALE, frame.height * SCALE), Image.NEAREST)
     logo = remove_black_background(Image.open(LOGO))
     logo = logo.crop(logo.getbbox())
     alpha = logo.getchannel("A")
     rgb = ImageEnhance.Brightness(logo.convert("RGB")).enhance(LOGO_BRIGHTNESS)
     logo = ImageEnhance.Color(rgb).enhance(LOGO_SATURATION).convert("RGBA")
     logo.putalpha(alpha)
-    logo.thumbnail((LOGO_SIZE, LOGO_SIZE), Image.LANCZOS)
-    frame.alpha_composite(logo, (LOGO_CENTER_X - logo.width // 2, LOGO_BOTTOM - logo.height))
+    logo.thumbnail((LOGO_SIZE * SCALE, LOGO_SIZE * SCALE), Image.LANCZOS)
+    frame.alpha_composite(logo, (LOGO_CENTER_X * SCALE - logo.width // 2, LOGO_BOTTOM * SCALE - logo.height))
     if args.preview:
         frame.save(args.preview)
 

@@ -5,8 +5,8 @@ when an agent works on the repo.
 
 ## Project
 
-- `mod/`: a 32-bit Windows DLL (`xinput1_3.dll` proxy) loaded by BioShock Infinite (Steam build of
-  2022-05-11, Unreal Engine 3). It hooks the game, drives it through UnrealScript calls and memory
+- `mod/`: a 32-bit Windows DLL (`xinput1_3.dll` proxy) loaded by BioShock Infinite (Steam builds of
+  2022-05-11 and 2026-11-12, the Legacy Edition; Unreal Engine 3). It hooks the game, drives it through UnrealScript calls and memory
   reads, and contains the Archipelago client (`ap_client.cpp`, WebSocket in `ap_net.cpp`).
 - `apworld/bioshock_infinite/`: the Archipelago world and its tests. The client in the DLL only
   knows what the world puts in slot_data.

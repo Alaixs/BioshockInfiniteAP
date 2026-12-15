@@ -433,7 +433,7 @@ void PlayMachineEffect(const void* machine, const char* prop) {
     using PlayEffect_t = void(__fastcall*)(const void* self, void* edx, const void* effect, int, int, int, int, int,
                                            int, int, int, int, int, int);
     const auto base = reinterpret_cast<std::uintptr_t>(GetModuleHandleA("BioShockInfinite.exe"));
-    const auto play = reinterpret_cast<PlayEffect_t>(base + kRvaPlayEffectContainer);
+    const auto play = reinterpret_cast<PlayEffect_t>(base + Current().rvaPlayEffectContainer);
     play(machine, nullptr, static_cast<const std::uint8_t*>(machine) + off, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 }
 
@@ -598,7 +598,7 @@ bool IsSoldCarrier(std::uint64_t lookup) {
 int __fastcall HasStockDetour(const void* machine, void* edx, int index) {
     static const auto base = reinterpret_cast<std::uintptr_t>(GetModuleHandleA("BioShockInfinite.exe"));
     const auto caller = reinterpret_cast<std::uintptr_t>(_ReturnAddress()) - base;
-    if (caller == kRvaHasStockFromRowInit || caller == kRvaHasStockFromRowUpdate) {
+    if (caller == Current().rvaHasStockFromRowInit || caller == Current().rvaHasStockFromRowUpdate) {
         ue3::ArrayHeader rows{};
         if (ArrayAt(machine, "AvailableItems", &rows) && index >= 0 && index < rows.num &&
             IsSoldCarrier(Get<std::uint64_t>(Row(rows, index), 0))) {
@@ -639,9 +639,9 @@ void EnsureHasStockHook() {
     static bool done = false;
     if (done) return;
     done = true;
-    InstallHook(kRvaVendingHasStock, reinterpret_cast<void*>(&HasStockDetour),
+    InstallHook(Current().rvaVendingHasStock, reinterpret_cast<void*>(&HasStockDetour),
                 reinterpret_cast<void**>(&g_originalHasStock), "XVendingMachine::HasStock");
-    InstallHook(kRvaVendingItemAvailable, reinterpret_cast<void*>(&ItemAvailableDetour),
+    InstallHook(Current().rvaVendingItemAvailable, reinterpret_cast<void*>(&ItemAvailableDetour),
                 reinterpret_cast<void**>(&g_originalItemAvailable), "the vending row validity");
 }
 

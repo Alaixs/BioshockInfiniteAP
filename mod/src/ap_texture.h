@@ -15,7 +15,7 @@ namespace bsap::aptexture {
 int IconIndex(const void* context);
 
 // Login screen (the game's "2K account" screen): the Archipelago logo instead of the star
-// emblem at the top of the frame. The picture comes from the XTwoKAccountMenu_I79 texture; we
+// emblem at the top of the frame. The picture comes from the Build::emblemTexture texture; we
 // create a modified copy (ap_emblem.h) and the two textures swap their GPU resources.
 // Redone each time the main menu reloads (checked once per second).
 bool ReplaceAccountEmblem(const void* context);

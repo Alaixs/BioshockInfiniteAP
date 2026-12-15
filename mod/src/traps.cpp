@@ -209,9 +209,9 @@ void FollowListener() {
     using GetListener_t = int(__cdecl*)(unsigned long, AkListenerPosition*);
     using SetPosition_t = int(__cdecl*)(unsigned int, const AkSoundPosition*, unsigned long);
     AkListenerPosition listener{};
-    if (reinterpret_cast<GetListener_t>(Base() + build::kRvaAkGetListenerPosition)(0, &listener) != 1) return;
+    if (reinterpret_cast<GetListener_t>(Base() + build::Current().rvaAkGetListenerPosition)(0, &listener) != 1) return;
     const AkSoundPosition at{listener.position, listener.front};
-    reinterpret_cast<SetPosition_t>(Base() + build::kRvaAkSetPosition)(kScreamObject, &at, 0xFFFFFFFFu);
+    reinterpret_cast<SetPosition_t>(Base() + build::Current().rvaAkSetPosition)(kScreamObject, &at, 0xFFFFFFFFu);
 }
 
 void PlaySounds(const unsigned long* events, std::size_t count) {
@@ -221,21 +221,22 @@ void PlaySounds(const unsigned long* events, std::size_t count) {
                                                 void*, unsigned long);
     if (!g_screamBankLoaded) {
         unsigned long bank = 0;
-        const int loaded = reinterpret_cast<LoadBank_t>(Base() + build::kRvaAkLoadBank)(kScreamBank, -1, &bank);
+        const int loaded =
+            reinterpret_cast<LoadBank_t>(Base() + build::Current().rvaAkLoadBank)(kScreamBank, -1, &bank);
         Log("traps: scream, LoadBank(%s) = %d (bank %lu)", kScreamBank, loaded, bank);
         g_screamBankLoaded = loaded == 1;  // AK_Success
     }
     static bool registered = false;
     if (!registered) {
-        const int r =
-            reinterpret_cast<Register_t>(Base() + build::kRvaAkRegisterGameObj)(kScreamObject, "BioShockAP scream");
+        const int r = reinterpret_cast<Register_t>(Base() + build::Current().rvaAkRegisterGameObj)(kScreamObject,
+                                                                                                   "BioShockAP scream");
         Log("traps: scream, RegisterGameObj = %d", r);
         registered = r == 1;
     }
     FollowListener();
     for (std::size_t i = 0; i < count; ++i) {
         const unsigned long event = events[i];
-        const unsigned long playing = reinterpret_cast<PostEvent_t>(Base() + build::kRvaAkPostEvent)(
+        const unsigned long playing = reinterpret_cast<PostEvent_t>(Base() + build::Current().rvaAkPostEvent)(
             event, kScreamObject, 0, nullptr, nullptr, 0, nullptr, 0);
         Log("traps: scream, PostEvent(%lu) = %lu", event, playing);
     }
@@ -254,7 +255,7 @@ void TickScream() {
         return;
     }
     using UnloadBank_t = int(__cdecl*)(const char*, long*);
-    const int r = reinterpret_cast<UnloadBank_t>(Base() + build::kRvaAkUnloadBank)(kScreamBank, nullptr);
+    const int r = reinterpret_cast<UnloadBank_t>(Base() + build::Current().rvaAkUnloadBank)(kScreamBank, nullptr);
     Log("traps: scream, UnloadBank = %d", r);
     g_screamBankLoaded = false;
 }

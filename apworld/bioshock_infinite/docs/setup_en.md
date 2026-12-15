@@ -2,8 +2,9 @@
 
 ## Required software
 
-- Windows and BioShock Infinite on Steam, up to date (build of 2022-05-11). Other versions (GOG,
-  Epic, older builds) are not supported: the mod detects them and stays inactive.
+- Windows and BioShock Infinite on Steam: the Legacy Edition (build of 2026-11-12) or the build of
+  2022-05-11. Other versions (GOG, Epic, older builds) are not supported: the mod detects them and
+  stays inactive.
 - The mod, `xinput1_3.dll`, from the
   [latest release](https://github.com/Alaixs/BioshockInfiniteAP/releases/latest).
 - Archipelago 0.6.7 or newer, with `bioshock_infinite.apworld` from the same release in its

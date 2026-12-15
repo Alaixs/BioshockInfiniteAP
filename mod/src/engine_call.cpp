@@ -39,6 +39,8 @@ void Call(const void* obj, const std::string& funcName, const std::vector<std::s
     ue3::ForEachOwnProperty(func, [&](const ue3::Property& p) { params.push_back(p); });
 
     alignas(16) std::uint8_t parms[1024] = {};
+    std::vector<std::wstring> strings;  // Str arguments: ProcessEvent leaves the caller's copy alone
+    strings.reserve(args.size());
     std::size_t next = 0;
     for (const ue3::Property& p : params) {
         if (p.offset + 8 > sizeof(parms)) {
@@ -64,6 +66,13 @@ void Call(const void* obj, const std::string& funcName, const std::vector<std::s
         } else if (p.kind == "BoolProperty") {
             const std::uint32_t v = (a == "0" || a == "false") ? 0 : p.boolMask;
             std::memcpy(dst, &v, 4);
+        } else if (p.kind == "StrProperty") {
+            const std::wstring& s = strings.emplace_back(a.begin(), a.end());
+            const struct {
+                const wchar_t* data;
+                std::int32_t num, max;
+            } v{s.c_str(), static_cast<std::int32_t>(s.size() + 1), static_cast<std::int32_t>(s.size() + 1)};
+            std::memcpy(dst, &v, sizeof(v));
         } else if (p.kind == "ObjectProperty" && (a == "None" || a[0] == '#')) {
             const void* v = a == "None" ? nullptr : ue3::GlobalObject(std::atoi(a.c_str() + 1));
             std::memcpy(dst, &v, 4);

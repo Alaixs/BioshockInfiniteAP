@@ -195,7 +195,7 @@ void Execute(const void* controller, const std::string& line) {
     in >> cmd >> arg1 >> arg2;
 
     if (cmd == "hello") {
-        Reply(std::string("hello BioShockAP " BSAP_VERSION " build=") + build::kName);
+        Reply(std::string("hello BioShockAP " BSAP_VERSION " build=") + build::Current().name);
         Reply("controller " + Describe(controller));
     } else if (cmd == "kill") {
         if (!PawnOf(controller)) {
@@ -229,6 +229,8 @@ void Execute(const void* controller, const std::string& line) {
         // voxophones, infusions, infusionap, gears, gearap
     } else if (shop::Command(cmd, line, Reply)) {
         // vend, vendstock, vendremove, lock, unlock, locks, lockclear, shopslot, shopsold, shops, shopclear
+    } else if (apmenu::Command(cmd, line, Reply)) {
+        // gfxget, gfxset, gfxvis, gfxcall, followlink
     } else if (cmd == "props") {  // ---- debug inspection ----
         CmdProps(controller, arg1);
     } else if (cmd == "get" || cmd == "set" || cmd == "watch") {
@@ -362,13 +364,12 @@ void __fastcall Detour(void* self, void* edx, Vec3* outLoc, void* outRot) {
     }
 }
 
-bool BuildMatches(std::uintptr_t base) {
+const build::Build* DetectBuild(std::uintptr_t base) {
     const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
     const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS32*>(base + dos->e_lfanew);
     Log("BioShockInfinite.exe: TimeDateStamp 0x%08X, SizeOfImage 0x%08X", nt->FileHeader.TimeDateStamp,
         nt->OptionalHeader.SizeOfImage);
-    return nt->FileHeader.TimeDateStamp == build::kTimeDateStamp &&
-           nt->OptionalHeader.SizeOfImage == build::kSizeOfImage;
+    return build::Detect(nt->FileHeader.TimeDateStamp, nt->OptionalHeader.SizeOfImage);
 }
 
 DWORD WINAPI InitThread(LPVOID) {
@@ -378,20 +379,22 @@ DWORD WINAPI InitThread(LPVOID) {
         Log("ERROR: BioShockInfinite.exe not found in the process");
         return 0;
     }
-    if (!BuildMatches(base)) {
-        Log("ERROR: unknown build (expected %s). The mod stays inactive.", build::kName);
+    build::g_current = DetectBuild(base);
+    if (!build::g_current) {
+        Log("ERROR: unknown build (expected %s or %s). The mod stays inactive.", build::kSteam20220511.name,
+            build::kSteamLegacy20261112.name);
         return 0;
     }
 
-    void* target = reinterpret_cast<void*>(base + build::kRvaGetPlayerViewPoint);
-    g_sceneViewCallSite = reinterpret_cast<void*>(base + build::kRvaSceneViewCallSite);
+    void* target = reinterpret_cast<void*>(base + build::Current().rvaGetPlayerViewPoint);
+    g_sceneViewCallSite = reinterpret_cast<void*>(base + build::Current().rvaSceneViewCallSite);
     if (MH_Initialize() != MH_OK ||
         MH_CreateHook(target, reinterpret_cast<void*>(&Detour), reinterpret_cast<void**>(&g_original)) != MH_OK ||
         MH_EnableHook(target) != MH_OK) {
         Log("ERROR: cannot hook GetPlayerViewPoint");
         return 0;
     }
-    Log("Hooked GetPlayerViewPoint (%s)", build::kName);
+    Log("Hooked GetPlayerViewPoint (%s)", build::Current().name);
 
     if (apclient::DebugEnabled()) {
         Log("Debug mode (debug=1 in BioShockAP.ini)");

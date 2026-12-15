@@ -86,7 +86,7 @@ bool EnsureInstalled() {
         return installed;
     }
     const auto base = reinterpret_cast<std::uintptr_t>(GetModuleHandleA("BioShockInfinite.exe"));
-    void* target = reinterpret_cast<void*>(base + build::kRvaUObjectProcessEvent);
+    void* target = reinterpret_cast<void*>(base + build::Current().rvaUObjectProcessEvent);
     if (MH_CreateHook(target, reinterpret_cast<void*>(&Detour), reinterpret_cast<void**>(&g_original)) != MH_OK ||
         MH_EnableHook(target) != MH_OK) {
         Log("ERROR: cannot hook UObject::ProcessEvent");

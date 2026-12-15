@@ -54,8 +54,8 @@ bool Names(const void** data, std::int32_t* num) {
     if (!base) {
         return false;
     }
-    *data = ReadPtr(reinterpret_cast<const void*>(base + kRvaGNamesData), 0);
-    *num = Read<std::int32_t>(reinterpret_cast<const void*>(base + kRvaGNamesNum), 0);
+    *data = ReadPtr(reinterpret_cast<const void*>(base + Current().rvaGNamesData), 0);
+    *num = Read<std::int32_t>(reinterpret_cast<const void*>(base + Current().rvaGNamesNum), 0);
     return Plausible(*data) && *num > 0;
 }
 
@@ -160,7 +160,7 @@ bool ReadBytes(const void* src, void* dst, std::size_t bytes) {
 
 int GlobalObjectCount() {
     const std::uintptr_t base = ExeBase();
-    return base ? Read<std::int32_t>(reinterpret_cast<const void*>(base + kRvaGObjectsNum), 0) : 0;
+    return base ? Read<std::int32_t>(reinterpret_cast<const void*>(base + Current().rvaGObjectsNum), 0) : 0;
 }
 
 const void* GlobalObject(int index) {
@@ -168,7 +168,7 @@ const void* GlobalObject(int index) {
     if (!base || index < 0 || index >= GlobalObjectCount()) {
         return nullptr;
     }
-    const void* data = ReadPtr(reinterpret_cast<const void*>(base + kRvaGObjectsData), 0);
+    const void* data = ReadPtr(reinterpret_cast<const void*>(base + Current().rvaGObjectsData), 0);
     const void* obj = ReadPtr(data, static_cast<std::size_t>(index) * sizeof(void*));
     return IsObject(obj) ? obj : nullptr;
 }
@@ -187,7 +187,7 @@ std::vector<const void*> ObjectTable() {
         return table;
     }
     table.resize(static_cast<std::size_t>(count));
-    const void* data = ReadPtr(reinterpret_cast<const void*>(base + kRvaGObjectsData), 0);
+    const void* data = ReadPtr(reinterpret_cast<const void*>(base + Current().rvaGObjectsData), 0);
     if (!SafeCopy(table.data(), data, table.size() * sizeof(void*))) {
         table.clear();
     }
@@ -418,8 +418,19 @@ std::string ValueToString(const void* obj, const Property& p) {
             return "None";
         }
         return IsObject(v) ? ClassName(v) + "'" + ObjectName(v) + "'" : "<?>";
+    } else if (p.kind == "StrProperty") {
+        struct {
+            const wchar_t* data;
+            std::int32_t num, max;
+        } s{};
+        if (!SafeCopy(&s, static_cast<const std::uint8_t*>(obj) + p.offset, sizeof(s))) return "<?>";
+        std::wstring w(static_cast<std::size_t>(s.num > 1 && s.num <= 200 ? s.num - 1 : 0), L'\0');
+        if (!w.empty() && !SafeCopy(w.data(), s.data, w.size() * sizeof(wchar_t))) return "<?>";
+        std::string text = "\"";
+        for (const wchar_t c : w) text += c < 0x80 ? static_cast<char>(c) : '?';
+        return text + "\"";
     } else {
-        return "...";  // structs, arrays, strings: not read
+        return "...";  // structs and arrays: not read
     }
     return buf;
 }

@@ -25,7 +25,7 @@ std::uintptr_t Base() {
 FName MakeName(const std::wstring& name) {
     using Ctor_t = FName*(__fastcall*)(FName * self, void* edx, const wchar_t* text, int findType, int split);
     FName out{};
-    reinterpret_cast<Ctor_t>(Base() + build::kRvaFNameConstruct)(&out, nullptr, name.c_str(), 1, 1);
+    reinterpret_cast<Ctor_t>(Base() + build::Current().rvaFNameConstruct)(&out, nullptr, name.c_str(), 1, 1);
     return out;
 }
 
@@ -40,11 +40,11 @@ bool Get(const void* controller, const std::wstring& name, int* value) {
     const FName key = MakeName(name);
     using Has_t = int(__stdcall*)(const void* pc, const FName* name);
     using Get_t = int(__stdcall*)(const void* pc, const FName* name);
-    if (!reinterpret_cast<Has_t>(Base() + build::kRvaHasDPV)(controller, &key)) {
+    if (!reinterpret_cast<Has_t>(Base() + build::Current().rvaHasDPV)(controller, &key)) {
         *value = 0;
         return true;
     }
-    *value = reinterpret_cast<Get_t>(Base() + build::kRvaGetDPV)(controller, &key);
+    *value = reinterpret_cast<Get_t>(Base() + build::Current().rvaGetDPV)(controller, &key);
     return true;
 }
 
@@ -52,7 +52,7 @@ bool Set(const void* controller, const std::wstring& name, int value) {
     if (!IsPlayerController(controller)) return false;
     const FName key = MakeName(name);
     using Set_t = void(__stdcall*)(const void* pc, const FName* name, int value);
-    reinterpret_cast<Set_t>(Base() + build::kRvaSetDPV)(controller, &key, value);
+    reinterpret_cast<Set_t>(Base() + build::Current().rvaSetDPV)(controller, &key, value);
     return true;
 }
 

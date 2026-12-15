@@ -116,8 +116,10 @@ bool ChoiceDefinitions(const void* out[3]) {
     if (!ue3::IsObject(cls)) cls = ue3::FindClass("XLootDropItemDefinition");
     for (int i = 0; i < 3; ++i) out[i] = nullptr;
     ue3::ForEachObjectOfClass(cls, [&](int, const void* def) {
+        ue3::Property lookupId;
         std::int64_t id = 0;
-        ue3::ReadBytes(static_cast<const std::uint8_t*>(def) + 0x80, &id, sizeof(id));  // ItemLookupID
+        if (!ue3::FindProperty(def, "ItemLookupID", &lookupId)) return;
+        ue3::ReadBytes(static_cast<const std::uint8_t*>(def) + lookupId.offset, &id, sizeof(id));
         for (int i = 0; i < 3; ++i) {
             if (!out[i] && id == kInfusionChoices[i] && ue3::ObjectName(def).rfind("Loot_StableTonic_", 0) == 0)
                 out[i] = def;
@@ -186,8 +188,8 @@ void DestroyChoiceContainer() {
 
 const void* SearchedContainer(const void* controller) {
     const void* searched = nullptr;
-    ue3::ReadBytes(static_cast<const std::uint8_t*>(controller) + build::kControllerSearchedContainer, &searched,
-                   sizeof(searched));
+    ue3::ReadBytes(static_cast<const std::uint8_t*>(controller) + build::Current().controllerSearchedContainer,
+                   &searched, sizeof(searched));
     return searched;
 }
 
@@ -226,7 +228,7 @@ bool OpenChoiceScreen(const void* controller) {
                     defs, sizeof(defs));
     g_choiceContainer = container;
     using Open_t = void(__fastcall*)(const void* pc, void* edx, const void* container);
-    reinterpret_cast<Open_t>(Base() + build::kRvaOpenContainerSearchUI[1])(controller, nullptr, container);
+    reinterpret_cast<Open_t>(Base() + build::Current().rvaOpenContainerSearchUI[1])(controller, nullptr, container);
     Log("inventory: Infusion choice screen open (container %s)", ue3::ObjectName(container).c_str());
     return true;
 }
@@ -240,14 +242,16 @@ bool g_choiceApplied = false;  // the game applied the choice itself (its own Ac
 // the choice; infusionpick only does that if the game's Accept didn't run.
 int __fastcall AcceptDetour(void* screen, void* edx) {
     using Controller_t = const void*(__fastcall*)(void* self, void* edx);
-    const void* pc = reinterpret_cast<Controller_t>(Base() + build::kRvaScreenOwnerController)(screen, nullptr);
+    const void* pc =
+        reinterpret_cast<Controller_t>(Base() + build::Current().rvaScreenOwnerController)(screen, nullptr);
     if (!g_choiceContainer || !pc || SearchedContainer(pc) != g_choiceContainer) return g_originalAccept(screen, edx);
     using FindWidget_t = void*(__fastcall*)(void* self, void* edx, const void* name);
     using WidgetInt_t = int(__fastcall*)(void* self, void* edx);
-    void* widget = reinterpret_cast<FindWidget_t>(Base() + build::kRvaScreenFindWidget)(
-        screen, nullptr, reinterpret_cast<const void*>(Base() + build::kRvaSelectionWidgetName));
-    if (!widget || !reinterpret_cast<WidgetInt_t>(Base() + build::kRvaWidgetIsValid)(widget, nullptr)) return 0;
-    const int index = reinterpret_cast<WidgetInt_t>(Base() + build::kRvaWidgetSelectedIndex)(widget, nullptr);
+    void* widget = reinterpret_cast<FindWidget_t>(Base() + build::Current().rvaScreenFindWidget)(
+        screen, nullptr, reinterpret_cast<const void*>(Base() + build::Current().rvaSelectionWidgetName));
+    if (!widget || !reinterpret_cast<WidgetInt_t>(Base() + build::Current().rvaWidgetIsValid)(widget, nullptr))
+        return 0;
+    const int index = reinterpret_cast<WidgetInt_t>(Base() + build::Current().rvaWidgetSelectedIndex)(widget, nullptr);
     if (index < 0 || index > 2) return 0;
     if (!AcceptChoice(pc, index)) return 1;  // the screen closes, the choice will be asked again
     Log("inventory: Infusion chosen on screen: %d (item %d)", index, kInfusionChoices[index]);
@@ -260,7 +264,7 @@ void EnsureAcceptHook() {
     static bool done = false;
     if (done) return;
     done = true;
-    void* target = reinterpret_cast<void*>(Base() + build::kRvaUnstableAccept);
+    void* target = reinterpret_cast<void*>(Base() + build::Current().rvaUnstableAccept);
     if (MH_CreateHook(target, reinterpret_cast<void*>(&AcceptDetour), reinterpret_cast<void**>(&g_originalAccept)) !=
             MH_OK ||
         MH_EnableHook(target) != MH_OK) {
@@ -286,7 +290,7 @@ const void* __fastcall EntryResolveDetour(const void* entry, void* edx) {
     const void* item = g_originalEntryResolve(entry, edx);
     if (item) return item;
     const auto from = reinterpret_cast<std::uintptr_t>(_ReturnAddress()) - Base();
-    if (from != build::kRvaApplyUpgradeCallSite && from != build::kRvaApplyGearCallSite) return item;
+    if (from != build::Current().rvaApplyUpgradeCallSite && from != build::Current().rvaApplyGearCallSite) return item;
     std::uint32_t id = 0;
     ue3::ReadBytes(entry, &id, sizeof(id));
     Log("inventory: item %u not loaded in this zone, skipped for the new pawn", id);
@@ -299,7 +303,7 @@ void EnsureMissingItemGuard() {
     done = true;
     for (const void*& slot : g_skipVtable) slot = reinterpret_cast<const void*>(&SkipGear);
     g_missingItem.vtable = g_skipVtable;
-    void* target = reinterpret_cast<void*>(Base() + build::kRvaInventoryEntryResolve);
+    void* target = reinterpret_cast<void*>(Base() + build::Current().rvaInventoryEntryResolve);
     if (MH_CreateHook(target, reinterpret_cast<void*>(&EntryResolveDetour),
                       reinterpret_cast<void**>(&g_originalEntryResolve)) != MH_OK ||
         MH_EnableHook(target) != MH_OK) {
@@ -312,13 +316,14 @@ void EnsureMissingItemGuard() {
 const void* ResolveForInventory(int id) {
     using Resolve_t = const void*(__fastcall*)(void* manager, void* edx, std::uint32_t low, std::uint32_t high);
     void* manager = nullptr;
-    if (!ue3::ReadBytes(reinterpret_cast<const void*>(Base() + build::kRvaItemManager), &manager, sizeof(manager)) ||
+    if (!ue3::ReadBytes(reinterpret_cast<const void*>(Base() + build::Current().rvaItemManager), &manager,
+                        sizeof(manager)) ||
         !manager) {
         return nullptr;
     }
     __try {
-        return reinterpret_cast<Resolve_t>(Base() + build::kRvaItemResolve)(manager, nullptr,
-                                                                            static_cast<std::uint32_t>(id), 0);
+        return reinterpret_cast<Resolve_t>(Base() + build::Current().rvaItemResolve)(manager, nullptr,
+                                                                                     static_cast<std::uint32_t>(id), 0);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return nullptr;
     }
@@ -328,8 +333,8 @@ const void* ResolveForInventory(int id) {
 const void* LoadPackage(const wchar_t* name) {
     using LoadPackage_t = const void*(__cdecl*)(void* outer, const wchar_t* name, std::uint32_t flags, void* unused);
     __try {
-        return reinterpret_cast<LoadPackage_t>(Base() + build::kRvaLoadPackage)(nullptr, name, build::kLoadPackageFlags,
-                                                                                nullptr);
+        return reinterpret_cast<LoadPackage_t>(Base() + build::Current().rvaLoadPackage)(
+            nullptr, name, build::kLoadPackageFlags, nullptr);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return nullptr;
     }
